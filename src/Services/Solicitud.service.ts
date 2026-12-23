@@ -1,5 +1,5 @@
 import { GraphRest } from '../graph/graphRest';
-import type { GetAllOpts } from '../models/Commons';
+import type { GetAllOpts, PageResult } from '../models/Commons';
 import type { solicitud } from '../models/solicitudCambio';
 import { esc } from '../utils/text';
 
@@ -165,6 +165,33 @@ export class solicitudService {
       }
       throw e;
     }
+  }
+
+  // Página paginada en servidor: $filter/$orderby/$top se resuelven en Graph y se devuelve el nextLink.
+  async getPage(opts?: GetAllOpts): Promise<PageResult<solicitud>> {
+    await this.ensureIds();
+    const qs = new URLSearchParams({ $expand: 'fields' });
+    if (opts?.filter) qs.set('$filter', opts.filter);
+    if (opts?.orderby) qs.set('$orderby', opts.orderby);
+    if (opts?.top != null) qs.set('$top', String(opts.top));
+    const url = `/sites/${this.siteId}/lists/${this.listId}/items?${qs.toString().replace(/\+/g, '%20')}`;
+    return this.fetchPage(url);
+  }
+
+  // Sigue el @odata.nextLink tal cual lo entrega Graph.
+  async getByNextLink(nextLink: string): Promise<PageResult<solicitud>> {
+    return this.fetchPage(nextLink, true);
+  }
+
+  private async fetchPage(url: string, isAbsolute = false): Promise<PageResult<solicitud>> {
+    const res = isAbsolute
+      ? await this.graph.getAbsolute<any>(url)
+      : await this.graph.get<any>(url);
+
+    const raw = Array.isArray(res?.value) ? res.value : [];
+    const items = raw.map((x: any) => this.toModel(x));
+    const nextLink = res?.['@odata.nextLink'] ? String(res['@odata.nextLink']) : null;
+    return { items, nextLink };
   }
 
   async uploadAttachment(itemId: number, file: File) {

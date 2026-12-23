@@ -1,5 +1,6 @@
 import React from "react";
 import "../AproveModal/UpdateRequest.css";
+import "../../Contratos/Contratos.css";
 import type { solicitud } from "../../../../../models/solicitudCambio";
 import { DDMMYYYY } from "../../../../../utils/Date";
 import { useRequestSearches } from "../../../../../Funcionalidades/GD/UpdateRequest/hooks/useRequestSearches";
@@ -17,8 +18,6 @@ function getEstadoClass(estado: string) {
 }
 
 export default function SolicitudesAprobacion() {
-  const [search, setSearch] = React.useState("");
-  const [estadoFilter, setEstadoFilter] = React.useState("Pendiente");
   const [selectedRequest, setSelectedRequest] = React.useState<solicitud | null>(null)
   const [showDetails, setShowDetails] = React.useState<boolean>(false)
   const [registrosMap, setRegistrosMap] = React.useState<Record<string, CommonRegister>>({});
@@ -27,17 +26,16 @@ export default function SolicitudesAprobacion() {
   const requestController = useRequestSearches()
   const requestDetailsController = useRequestDetailsSearches()
   const loading = requestController.loading || requestDetailsController.loading
+  const solicitudes = requestController.request
 
-
+  // Solo se resuelve el registro real de las solicitudes de la página actual.
   React.useEffect(() => {
-    requestController.getRequests()
-  }, [selectedRequest]);
+    let cancelled = false;
 
-  React.useEffect(() => {
     const loadRegistros = async () => {
       const nuevos: Record<string, CommonRegister> = {};
 
-      for (const s of requestController.request) {
+      for (const s of solicitudes) {
         if (!s.Id) continue;
 
         const reg = await getRegistroReal(s, gestor);
@@ -45,29 +43,16 @@ export default function SolicitudesAprobacion() {
           nuevos[String(s.Id)] = reg;
         }
       }
-      setRegistrosMap(nuevos);
+      if (!cancelled) setRegistrosMap(nuevos);
     };
 
-    if (requestController.request.length > 0) {
+    setRegistrosMap({});
+    if (solicitudes.length > 0) {
       loadRegistros();
     }
-  }, [requestController.request, gestor]);
 
-  const filteredSolicitudes = React.useMemo(() => {
-    return requestController.request.filter((s) => {
-      const matchesEstado =
-        estadoFilter === "Todos" ? true : s.Estado === estadoFilter;
-
-      const q = search.trim().toLowerCase();
-      const matchesSearch =
-        !q ||
-        s.Title.toLowerCase().includes(q) ||
-        s.IdRegistro.toLowerCase().includes(q) ||
-        s.NombreSolicitante.toLowerCase().includes(q)
-
-      return matchesEstado && matchesSearch;
-    });
-  }, [requestController.request, search, estadoFilter]);
+    return () => { cancelled = true; };
+  }, [gestor, solicitudes]);
 
   return (
     <div className="sa-page">
@@ -81,9 +66,9 @@ export default function SolicitudesAprobacion() {
       </div>
 
       <div className="sa-toolbar">
-        <input className="sa-input" type="text" placeholder="Buscar por proceso, registro, solicitante o razón" value={search} onChange={(e) => setSearch(e.target.value)}/>
+        <input className="sa-input" type="text" placeholder="Buscar por proceso, registro o solicitante" value={requestController.search} onChange={(e) => requestController.setSearch(e.target.value)}/>
 
-        <select className="sa-select" value={estadoFilter} onChange={(e) => setEstadoFilter(e.target.value)}>
+        <select className="sa-select" value={requestController.estado} onChange={(e) => requestController.setEstado(e.target.value)}>
           <option value="Pendiente">Pendiente</option>
           <option value="Aprobada">Aprobada</option>
           <option value="Rechazada">Rechazada</option>
@@ -112,14 +97,20 @@ export default function SolicitudesAprobacion() {
                     Cargando solicitudes...
                   </td>
                 </tr>
-              ) : filteredSolicitudes.length === 0 ? (
+              ) : requestController.error ? (
+                <tr>
+                  <td colSpan={7} className="sa-empty" style={{ color: "#b91c1c" }}>
+                    {requestController.error}
+                  </td>
+                </tr>
+              ) : solicitudes.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="sa-empty">
                     No hay solicitudes para mostrar.
                   </td>
                 </tr>
               ) : (
-                filteredSolicitudes.map((solicitud) => (
+                solicitudes.map((solicitud) => (
                   <tr key={solicitud.Id}>
                     <td>
                       <span className={getEstadoClass(solicitud.Estado)}>
@@ -142,12 +133,39 @@ export default function SolicitudesAprobacion() {
             </tbody>
           </table>
         </div>
+
+        {/* Paginación servidor: Anterior = volver a primera página, Siguiente = nextLink */}
+        {solicitudes.length > 0 && (
+          <div className="paginacion">
+            <button onClick={requestController.reloadAll} disabled={loading || requestController.pageIndex <= 1}>
+              Anterior
+            </button>
+
+            <span>Página {requestController.pageIndex}</span>
+
+            <button onClick={requestController.nextPage} disabled={loading || !requestController.hasNext}>
+              Siguiente
+            </button>
+
+            <label htmlFor="page-size" style={{ marginLeft: 12, marginRight: 8 }}>
+              Registros por página:
+            </label>
+
+            <select id="page-size" value={requestController.pageSize} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => requestController.setPageSize(parseInt(e.target.value, 10))} disabled={loading}>
+              {[10, 15, 20, 50, 100].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {showDetails && selectedRequest && (
-        <SolicitudesDetails 
-          selectedSolicitud={selectedRequest} 
-          onCloseDetail={() => {setShowDetails(false); setSelectedRequest(null)} }
+        <SolicitudesDetails
+          selectedSolicitud={selectedRequest}
+          onCloseDetail={() => {setShowDetails(false); setSelectedRequest(null); requestController.loadFirstPage()} }
         />
       )}
     </div>

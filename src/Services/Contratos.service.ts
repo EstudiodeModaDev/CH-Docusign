@@ -165,15 +165,15 @@ export class ContratosService {
 }
 
   async update(id: string, changed: Partial<Omit<Novedad, 'ID'>>) {
-        await this.ensureIds();
-        await this.graph.patch<any>(
-        `/sites/${this.siteId}/lists/${this.listId}/items/${id}/fields`,
-        changed
-        );
-        const res = await this.graph.get<any>(
-        `/sites/${this.siteId}/lists/${this.listId}/items/${id}?$expand=fields`
-        );
-        return this.toModel(res);
+    await this.ensureIds();
+    await this.graph.patch<any>(
+      `/sites/${this.siteId}/lists/${this.listId}/items/${id}/fields`,
+      changed
+    );
+    const res = await this.graph.get<any>(
+      `/sites/${this.siteId}/lists/${this.listId}/items/${id}?$expand=fields`
+    );
+    return this.toModel(res);
   }
 
   async delete(id: string) {

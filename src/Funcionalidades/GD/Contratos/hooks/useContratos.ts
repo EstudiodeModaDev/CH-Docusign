@@ -130,7 +130,7 @@ export function useContratos() {
       // La consulta queda dentro del try para controlar sus errores.
       original = await Contratos.get(contratoId);
 
-      const payload = buildContratosPatch(contratoToEdit, original);
+      const payload = buildContratosPatch(original, contratoToEdit);
 
       if (Object.keys(payload).length === 0) {
         notify.auto("No hay cambios para guardar");

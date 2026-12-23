@@ -178,9 +178,6 @@ export async function handleDocusignRedirect(): Promise<DocusignAuthState | null
     expires_in: number;
   };
 
-  
-  console.log("TOKEN_SCOPE_FROM_DS:", data.scope); // 👈 AQUÍ
-  console.log("TOKEN_TYPE_FROM_DS:", data.token_type);
 
   const auth: DocusignAuthState = {
     accessToken: data.access_token,
@@ -191,7 +188,6 @@ export async function handleDocusignRedirect(): Promise<DocusignAuthState | null
   };
 
   saveAuth(auth);
-  console.log("STORED_SCOPE:", auth.scope);
   localStorage.removeItem(STATE_KEY);
   localStorage.removeItem(VERIFIER_KEY);
 
